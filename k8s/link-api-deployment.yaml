@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: shortlink
+  name: link-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: link-api
+  template:
+    metadata:
+      labels:
+        app: link-api
+    spec:
+      containers:
+        - name: link-api
+          image: chauphuoctho/link-api:13ae060
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_DATASOURCE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: link-api-config
+                  key: SPRING_DATASOURCE_URL
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: link-api-config
+                  key: SPRING_DATASOURCE_USERNAME
+            - name: APP_SHORT_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: link-api-config
+                  key: APP_SHORT_DOMAIN
+            - name: APP_IP_HASH_SALT
+              valueFrom:
+                secretKeyRef:
+                  name: link-api-secret
+                  key: APP_IP_HASH_SALT
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: password
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 5
+            initialDelaySeconds:
+            failureThreshold:

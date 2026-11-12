@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: shortlink
+  name: link-web-config
+data:
+  API_BASE_URL: http://shortlink.local

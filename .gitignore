@@ -1,3 +1,5 @@
 ﻿
 .env
 !.env.example
+# Local Secret values for Kubernetes: one env-file per Secret, never committed (IRD-003 section 12.4)
+secrets/
