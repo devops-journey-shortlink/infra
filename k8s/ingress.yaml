@@ -1,0 +1,32 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shortlink
+  namespace: shortlink
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shortlink.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: link-web
+                port:
+                  number: 8080 # [port.number] là `port` của Service, không phải targetPort
+          - path: /links # [path] đường khách hỏi
+            pathType: Prefix # Prefix = "bắt đầu bằng". Exact = phải trùng khít
+            backend: # dẫn tới đâu
+              service:
+                name: link-api # [service.name] Service nằm CÙNG namespace với Ingress
+                port:
+                  number: 8080 # [port.number] là `port` của Service, không phải targetPo
+          - path: /r # [path] đường khách hỏi
+            pathType: Prefix # Prefix = "bắt đầu bằng". Exact = phải trùng khít
+            backend: # dẫn tới đâu
+              service:
+                name: link-api # [service.name] Service nằm CÙNG namespace với Ingress
+                port:
+                  number: 8080 # [port.number] là `port` của Service, không phải targetPo
