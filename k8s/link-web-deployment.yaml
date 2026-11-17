@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: link-web
+  namespace: shortlink
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: link-web
+  template:
+    metadata:
+      labels:
+        app: link-web
+    spec:
+      containers:
+        - name: link-web
+          image: chauphuoctho/link-web:c0f4847
+          ports:
+            - containerPort: 8080
+          env:
+            - name: API_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: link-web-config
+                  key: API_BASE_URL
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
