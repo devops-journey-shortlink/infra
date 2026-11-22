@@ -4,6 +4,6 @@ metadata:
   name: link-api-config
   namespace: shortlink
 data:
-  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shortlink
+  SPRING_DATASOURCE_URL: jdbc:postgresql://pg-postgresql:5432/shortlink
   SPRING_DATASOURCE_USERNAME: shortlink
   APP_SHORT_DOMAIN: http://shortlink.local

@@ -1,0 +1,49 @@
+# Overrides for the Bitnami PostgreSQL chart. Local cluster only (IRD-003 section 12.3).
+# Chart:   bitnami/postgresql 12.12.10 (PostgreSQL 15.4.0, same major as Compose's postgres:15-alpine)
+# Release: pg, namespace shortlink
+#
+#   helm template pg bitnami/postgresql --version 12.12.10 -n shortlink -f helm/values/postgresql.yaml
+#   helm upgrade --install pg bitnami/postgresql --version 12.12.10 -n shortlink -f helm/values/postgresql.yaml
+#
+# Only keys that differ from the chart's defaults are listed. Helm silently ignores a
+# misspelled key, so confirm every override in the `helm template` output before applying.
+# The Secret `postgres-secret` must exist first (created by command, IRD-003 section 12.4).
+
+auth:
+  # Must equal SPRING_DATASOURCE_USERNAME in link-api-config. Two copies of one value:
+  # change one without the other and link-api can no longer log in.
+  username: shortlink
+  # Must equal the database name at the end of SPRING_DATASOURCE_URL (.../shortlink).
+  database: shortlink
+  # Take the password from the Secret created by command, instead of letting the chart
+  # generate a random one in a Secret of its own that link-api would never see. The
+  # password therefore never appears in this file, in Git, or in the Helm release Secret.
+  # The chart reads the key `password` (its default secretKeys.userPasswordKey), which is
+  # the one key postgres-secret holds.
+  existingSecret: postgres-secret
+  # Do not create the superuser `postgres`. link-api only needs the `shortlink` user
+  # (least privilege). Left on, the chart also demands a second key, `postgres-password`,
+  # that postgres-secret does not have, and the Pod fails with CreateContainerConfigError.
+  enablePostgresUser: false
+
+primary:
+  persistence:
+    # Chart default is 8Gi. Local test data needs far less, and minikube's disk is the
+    # laptop's disk. Same size as the Day 15 hand-written StatefulSet.
+    size: 1Gi
+  resources:
+    # The chart sets requests but no limits by default, so one runaway query could take
+    # the whole node. Same values the Day 15 hand-written StatefulSet ran with.
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+image:
+  # Since 2025 the versioned tags of docker.io/bitnami/* are gone, so the chart's default
+  # image fails with ImagePullBackOff. bitnamilegacy keeps the old tags but receives no
+  # security updates: acceptable for a local-only database, never for a deployed
+  # environment (production uses RDS). The tag itself stays pinned by the chart.
+  repository: bitnamilegacy/postgresql
