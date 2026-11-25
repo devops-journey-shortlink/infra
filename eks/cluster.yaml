@@ -1,0 +1,58 @@
+# Ephemeral EKS lab cluster for Short Link (Day 17).
+# Lives for one working session only: create -> deploy -> delete. IRD-003 §12.3 ("ephemeral lab cluster").
+# The control plane bills $0.10/h from creation until deletion, even with zero nodes.
+#
+#   eksctl create cluster -f eks/cluster.yaml --dry-run   # renders the full config, creates nothing
+#   eksctl create cluster -f eks/cluster.yaml             # ~15-20 min
+#   eksctl delete cluster -f eks/cluster.yaml --wait      # then sweep EBS / ELB / VPC by tag
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: shortlink-lab
+  region: ap-southeast-1
+  # A string, not a number: YAML reads an unquoted 1.30 as 1.3.
+  # 1.35 is the standard-support version closest to the minikube cluster (v1.34) the manifests were
+  # tested on. 1.34 leaves standard support on 2026-12-02; extended support bills $0.60/h, not $0.10/h.
+  version: "1.35"
+  # Copied onto every CloudFormation stack eksctl creates, so leftovers can be found by tag after delete.
+  tags:
+    project: shortlink
+    env: lab
+
+# EKS requires subnets in at least two AZs; a third adds nothing for a one-node lab.
+availabilityZones: [ap-southeast-1a, ap-southeast-1b]
+
+vpc:
+  nat:
+    # eksctl's default puts nodes in private subnets and adds a NAT Gateway ($0.045/h + per GB) so they
+    # can reach the internet. The node here sits in a public subnet instead, so no NAT is needed.
+    gateway: Disable
+
+managedNodeGroups:
+  - name: ng-spot
+    # Spot = spare EC2 capacity at ~70% off, reclaimable with 2 minutes' notice. Two interchangeable
+    # 2 vCPU / 4 GiB types make it less likely that no spot capacity is available at create time.
+    instanceTypes: [t3.medium, t3a.medium]
+    spot: true
+    # One fixed node: a lab needs no autoscaling. If spot reclaims it, the group replaces it.
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+    # GiB. eksctl's default (80) costs money for nothing here.
+    volumeSize: 20
+    # Public subnet: without a NAT Gateway, a node in a private subnet cannot pull images or reach
+    # the EKS API, so it would never join the cluster.
+    privateNetworking: false
+    iam:
+      # eksctl's default node role already includes AmazonEC2ContainerRegistryReadOnly, so Pods pull
+      # from ECR without imagePullSecrets.
+      withAddonPolicies:
+        # Lets the node role create and attach EBS volumes for the EBS CSI driver.
+        # No IRSA/OIDC on a lab cluster: node-role permissions are enough.
+        ebs: true
+
+addons:
+  # The "volume maker" for PVCs. Not installed on EKS by default; without it the PostgreSQL PVC
+  # stays Pending.
+  - name: aws-ebs-csi-driver
