@@ -4,7 +4,11 @@
 #
 #   eksctl create cluster -f eks/cluster.yaml --dry-run   # renders the full config, creates nothing
 #   eksctl create cluster -f eks/cluster.yaml             # ~15-20 min
-#   eksctl delete cluster -f eks/cluster.yaml --wait      # then sweep EBS / ELB / VPC by tag
+#   kubectl annotate storageclass gp2 storageclass.kubernetes.io/is-default-class=true
+#       # EKS ships gp2 without the default flag; without one, every PVC that names no class stays
+#       # Pending ("no storage class is set"). Seen 2026-11-26.
+#   eksctl delete cluster -f eks/cluster.yaml --wait      # remove LoadBalancer Services and PVCs first,
+#                                                         # then sweep EBS / ELB / VPC / stacks by tag
 apiVersion: eksctl.io/v1alpha5
 kind: ClusterConfig
 
@@ -19,6 +23,11 @@ metadata:
   tags:
     project: shortlink
     env: lab
+
+# eksctl 0.232 warns that a future release turns EKS Auto Mode on by default, which drops managed
+# node groups and the managed networking add-ons. Pin today's behaviour instead of inheriting a new default.
+autoModeConfig:
+  enabled: false
 
 # EKS requires subnets in at least two AZs; a third adds nothing for a one-node lab.
 availabilityZones: [ap-southeast-1a, ap-southeast-1b]
